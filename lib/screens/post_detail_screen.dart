@@ -18,15 +18,43 @@ class PostDetailScreen extends StatefulWidget {
 
 class _PostDetailScreenState extends State<PostDetailScreen> {
   late Future<PostItem> _postFuture;
+  late Future<List<Map<String, dynamic>>> _commentsFuture;
+  final _commentController = TextEditingController();
+  bool _sendingComment = false;
 
   @override
   void initState() {
     super.initState();
     _postFuture = widget.api.getPost(widget.postId);
+    _commentsFuture = widget.api.getComments(widget.postId);
   }
 
   void _reload() {
-    setState(() => _postFuture = widget.api.getPost(widget.postId));
+    setState(() {
+      _postFuture = widget.api.getPost(widget.postId);
+      _commentsFuture = widget.api.getComments(widget.postId);
+    });
+  }
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendComment() async {
+    final text = _commentController.text.trim();
+    if (text.isEmpty || _sendingComment) return;
+    setState(() => _sendingComment = true);
+    try {
+      await widget.api.createComment(postId: widget.postId, text: text);
+      _commentController.clear();
+      if (mounted) setState(() => _commentsFuture = widget.api.getComments(widget.postId));
+    } on ApiException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _sendingComment = false);
+    }
   }
 
   Future<void> _edit(PostItem post) async {
@@ -133,6 +161,30 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     ),
                   ],
                 ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
+                child: Text('Komentar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(children: [
+                  Expanded(child: TextField(controller: _commentController, decoration: const InputDecoration(hintText: 'Tulis komentar...'))),
+                  IconButton(onPressed: _sendingComment ? null : _sendComment, icon: _sendingComment ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send)),
+                ]),
+              ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _commentsFuture,
+                builder: (context, comments) {
+                  if (comments.hasError) return Padding(padding: const EdgeInsets.all(20), child: Text('Komentar gagal dimuat: ${comments.error}'));
+                  if (!comments.hasData) return const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator());
+                  if (comments.data!.isEmpty) return const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada komentar.'));
+                  return Column(children: comments.data!.map((item) {
+                    final user = item['user'];
+                    final name = user is Map ? user['name']?.toString() : null;
+                    return ListTile(title: Text(name?.isNotEmpty == true ? name! : 'Pengguna'), subtitle: Text(item['comment_text']?.toString() ?? item['body']?.toString() ?? ''));
+                  }).toList());
+                },
               ),
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 26, 20, 8),

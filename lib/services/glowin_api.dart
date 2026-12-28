@@ -62,6 +62,26 @@ class GlowinApi {
     await _client.delete('/api/posts/$id');
   }
 
+  Future<List<Map<String, dynamic>>> getComments(int postId) async {
+    final response = await _client.get('/api/posts/$postId/comments');
+    final payload = response is Map ? response['data'] : response;
+    final records = payload is Map ? payload['data'] : payload;
+    if (records is! List) return [];
+    return records.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+  }
+
+  Future<void> createComment({required int postId, required String text}) async {
+    await _client.post('/api/posts/$postId/comments', body: {'post_id': postId, 'comment_text': text});
+  }
+
+  Future<void> likePost(int id) async { await _client.post('/api/posts/$id/like'); }
+  Future<void> unlikePost(int id) async { await _client.delete('/api/posts/$id/like'); }
+  Future<void> updateProfile(Map<String, dynamic> fields) async { await _client.put('/api/profile', body: fields); }
+  Future<void> followUser(int id) async { await _client.post('/api/users/$id/follow'); }
+  Future<void> unfollowUser(int id) async { await _client.delete('/api/users/$id/follow'); }
+  Future<Object?> getNotifications() => _client.get('/api/notifications');
+  Future<void> markAllNotificationsRead() async { await _client.put('/api/notifications/read'); }
+
   Future<List<GlowinCategory>> getCategories() async {
     final response = await _client.get('/api/categories');
     final records = response is Map ? response['data'] : response;
@@ -92,6 +112,13 @@ class GlowinApi {
 
   Future<void> deleteCategory(int id) async {
     await _client.delete('/api/categories/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> getChatUsers() async {
+    final response = await _client.get('/api/chat-users');
+    final records = response is Map ? response['data'] : response;
+    if (records is! List) return [];
+    return records.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   Future<List<GlowinMessage>> getMessages({required int userId}) async {

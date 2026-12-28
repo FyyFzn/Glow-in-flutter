@@ -21,10 +21,11 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['Glowin', 'Explore', 'Manajemen', 'Akun'];
+    final titles = ['Glowin', 'Explore', 'Chat', 'Manajemen', 'Akun'];
     final pages = [
       FeedScreen(api: widget.api),
       ExploreScreen(api: widget.api),
+      ChatScreen(api: widget.api),
       ManagementScreen(api: widget.api),
       ProfileScreen(onLogout: widget.onLogout),
     ];
@@ -46,6 +47,7 @@ class _MainShellState extends State<MainShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Beranda'),
           NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Chat'),
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Kelola'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Akun'),
         ],

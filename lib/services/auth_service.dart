@@ -1,6 +1,19 @@
 import '../config/app_config.dart';
 import 'api_client.dart';
 
+/// Session handling for the Flutter app.
+///
+/// Laravel menyediakan `POST /api/login` (`Api\AuthController@login`) yang
+/// menukar `username` + `password` dengan token Sanctum. Bentuk respons:
+///
+/// ```json
+/// { "success": true, "message": "Login berhasil.",
+///   "data": { "user": {...}, "token": "1|xxxx", "token_type": "Bearer" } }
+/// ```
+///
+/// Route API lain memakai middleware `auth:sanctum` (Bearer token). Laravel
+/// tidak punya route API untuk mencabut token, jadi [logout] hanya menghapus
+/// token dari perangkat ini.
 class AuthService {
   const AuthService(this._client);
 
@@ -15,7 +28,7 @@ class AuthService {
     final token = _findToken(response);
     if (token == null || token.isEmpty) {
       throw const ApiException(
-        'Respons login tidak berisi token Bearer. Source Laravel yang tersedia hanya menyediakan login web berbasis session; endpoint login API perlu disediakan oleh server.',
+        'Respons login tidak berisi token Bearer. Pastikan server Laravel menjalankan POST /api/login.',
       );
     }
     await _client.saveToken(token);
@@ -26,8 +39,11 @@ class AuthService {
     return token != null && token.isNotEmpty;
   }
 
+  /// Ends the local session. There is no Laravel API route to revoke a token.
   Future<void> logout() => _client.clearToken();
 
+  /// Token ada di `data.token`; kunci lain diterima agar tahan terhadap
+  /// perubahan kecil pada respons.
   String? _findToken(Object? response) {
     if (response is! Map) return null;
     final root = Map<String, dynamic>.from(response);

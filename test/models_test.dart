@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:glowin_flutter/models/category.dart';
 import 'package:glowin_flutter/models/message.dart';
 import 'package:glowin_flutter/models/post.dart';
+import 'package:glowin_flutter/models/user_profile.dart';
 
 void main() {
   group('PostPage', () {
@@ -70,5 +71,33 @@ void main() {
     expect(message.senderId, 6);
     expect(message.receiverId, 7);
     expect(message.message, 'Semangat!');
+  });
+
+  test('PostItem reads the author id used for ownership checks', () {
+    final post = PostItem.fromJson({'id': 3, 'user_id': 11, 'content': 'Halo', 'user': {'id': 11}});
+
+    expect(post.userId, 11);
+    expect(PostItem.fromJson({'id': 4, 'content': 'Halo'}).userId, isNull);
+  });
+
+  test('GlowinUser reads counts and embedded posts from the profile response', () {
+    final user = GlowinUser.fromJson({
+      'id': 1,
+      'username': 'nadia',
+      'name': 'Nadia',
+      'role': 'admin',
+      'posts_count': 2,
+      'followers_count': 5,
+      'following_count': 6,
+      'posts': [
+        {'id': 9, 'user_id': 1, 'content': 'Cerita'},
+        'not a post',
+      ],
+    });
+
+    expect(user.isAdmin, isTrue);
+    expect(user.followersCount, 5);
+    expect(user.posts.single.id, 9);
+    expect(user.withPosts(const []).posts, isEmpty);
   });
 }

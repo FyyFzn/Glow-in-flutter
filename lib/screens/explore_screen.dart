@@ -4,8 +4,16 @@ import '../config/app_config.dart';
 import '../models/post.dart';
 import '../services/api_client.dart';
 import '../services/glowin_api.dart';
+import '../theme/glow_theme.dart';
+import '../widgets/glow_ui.dart';
 import 'post_detail_screen.dart';
 
+/// Halaman Explore. Padanan `explore.blade.php`: pencarian di header, kartu
+/// postingan bergambar.
+///
+/// Laravel menampilkan Explore sebagai daftar kartu; di Flutter dipakai
+/// `GridView.builder` agar memenuhi ketentuan TUBES, dengan gaya kartu yang
+/// sama (avatar, nama, tag kategori, isi, gambar, aksi).
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({required this.api, super.key});
 
@@ -26,8 +34,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (query.isEmpty) return _posts;
     return _posts.where((post) {
       return post.content.toLowerCase().contains(query) ||
-          post.authorName.toLowerCase().contains(query) ||
-          post.categoryName.toLowerCase().contains(query);
+          post.authorName.toLowerCase().contains(query);
     }).toList();
   }
 
@@ -54,7 +61,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       var lastPage = 1;
       do {
         final page = await widget.api.getPosts(page: pageNumber);
-        posts.addAll(page.posts);
+        posts.addAll(page.posts.where((post) => post.imageUrl != null && post.imageUrl!.trim().isNotEmpty));
         lastPage = page.lastPage;
         pageNumber = page.currentPage + 1;
       } while (posts.length < 20 && pageNumber <= lastPage);
@@ -77,9 +84,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Future<void> _openPost(PostItem post) async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
-        builder: (_) => PostDetailScreen(api: widget.api, postId: post.id),
-      ),
+      MaterialPageRoute(builder: (_) => PostDetailScreen(api: widget.api, postId: post.id)),
     );
   }
 
@@ -88,19 +93,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final posts = _filteredPosts;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+        Container(
+          color: GlowColors.card,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Explore', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
               TextField(
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Cari cerita atau kategori...',
-                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Cari postingan atau pengguna...',
+                  prefixIcon: const Icon(Icons.search, color: GlowColors.textTertiary, size: 20),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   suffixIcon: _searchController.text.isEmpty
                       ? null
                       : IconButton(
@@ -110,44 +115,46 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           },
                           icon: const Icon(Icons.close),
                         ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlowRadii.pill),
+                    borderSide: const BorderSide(color: GlowColors.border, width: 1.5),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlowRadii.pill),
+                    borderSide: const BorderSide(color: GlowColors.border, width: 1.5),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(GlowRadii.pill),
+                    borderSide: const BorderSide(color: GlowColors.accent, width: 1.5),
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 '${_posts.length} postingan dari API',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF766E68)),
+                style: GlowText.small.copyWith(fontSize: 12),
               ),
             ],
           ),
         ),
+        const Divider(height: 1, color: GlowColors.hairline),
         Expanded(
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!, textAlign: TextAlign.center),
-                            TextButton(onPressed: _loadPosts, child: const Text('Coba lagi')),
-                          ],
-                        ),
-                      ),
-                    )
+                  ? GlowError(message: _error!, onRetry: _loadPosts)
                   : posts.isEmpty
-                      ? const Center(child: Text('Tidak ada postingan yang cocok.'))
+                      ? const GlowEmpty(message: 'Tidak ada postingan yang cocok.', icon: Icons.search_off)
                       : RefreshIndicator(
                           onRefresh: _loadPosts,
                           child: GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
                             physics: const AlwaysScrollableScrollPhysics(),
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
                               crossAxisSpacing: 12,
                               mainAxisSpacing: 12,
-                              childAspectRatio: 0.78,
+                              childAspectRatio: 0.72,
                             ),
                             itemCount: posts.length,
                             itemBuilder: (context, index) {
@@ -162,6 +169,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 }
 
+/// Kartu Explore: gaya `.tweet-card` yang dipadatkan untuk grid 2 kolom.
 class _ExploreTile extends StatelessWidget {
   const _ExploreTile({required this.post, required this.onTap});
 
@@ -170,14 +178,15 @@ class _ExploreTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = _imageUrl(post.imageUrl);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    final image = AppConfig.resolveUrl(post.imageUrl);
+    return Container(
+      decoration: BoxDecoration(
+        color: GlowColors.card,
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFFEFE8E2)),
+        border: Border.all(color: const Color(0x08000000)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A000000), blurRadius: 18, offset: Offset(0, 4)),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -190,42 +199,69 @@ class _ExploreTile extends StatelessWidget {
               child: image == null
                   ? Container(
                       width: double.infinity,
-                      color: const Color(0xFFFFEFE3),
-                      child: const Icon(Icons.auto_awesome_outlined, color: Color(0xFFFF6B00), size: 38),
+                      color: const Color(0xFFE2E8F0),
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.image_outlined, color: Color(0xFF9AA3AF), size: 32),
                     )
                   : Image.network(
                       image,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Center(child: Icon(Icons.image_not_supported_outlined)),
+                      errorBuilder: (_, _, _) => Container(
+                        color: const Color(0xFFE2E8F0),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.image_not_supported_outlined, color: Color(0xFF9AA3AF)),
+                      ),
                     ),
             ),
             Expanded(
-              flex: 4,
+              flex: 6,
               child: Padding(
-                padding: const EdgeInsets.all(11),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      post.content,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25),
-                    ),
-                    const Spacer(),
-                    Text(
-                      post.categoryName.isEmpty ? '@${post.username}' : post.categoryName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFF8A817B), fontSize: 11),
-                    ),
-                    const SizedBox(height: 5),
                     Row(
                       children: [
-                        const Icon(Icons.favorite_border, size: 14, color: Color(0xFFFF6B00)),
-                        const SizedBox(width: 4),
-                        Text('${post.likesCount}', style: const TextStyle(fontSize: 11)),
+                        GlowAvatar(
+                          name: post.authorName,
+                          picture: post.isAnonymous ? null : post.authorPicture,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            post.authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GlowText.authorName.copyWith(fontSize: 12.5),
+                          ),
+                        ),
+                        if (post.categoryName.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Flexible(child: GlowTag(post.categoryName)),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Text(
+                        post.content,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: GlowText.body.copyWith(fontSize: 13, height: 1.4),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.favorite_border, size: 14, color: GlowColors.action),
+                        const SizedBox(width: 5),
+                        Text('${post.likesCount}', style: GlowText.action.copyWith(fontSize: 12)),
+                        const SizedBox(width: 14),
+                        const Icon(Icons.chat_bubble_outline, size: 14, color: GlowColors.action),
+                        const SizedBox(width: 5),
+                        Text('${post.commentsCount}', style: GlowText.action.copyWith(fontSize: 12)),
                       ],
                     ),
                   ],
@@ -236,15 +272,5 @@ class _ExploreTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String? _imageUrl(String? value) {
-    if (value == null || value.isEmpty) return null;
-    final uri = Uri.tryParse(value);
-    if (uri != null && uri.hasScheme) return value;
-    final base = Uri.tryParse(AppConfig.apiBaseUrl);
-    if (base == null || base.host.isEmpty) return null;
-    final path = value.startsWith('/') ? value : '/$value';
-    return base.replace(path: '${base.path}$path').toString();
   }
 }

@@ -49,3 +49,8 @@ app.*.map.json
 
 # Local API configuration
 .env
+
+# Token Sanctum untuk tool/integration_check.dart (jangan di-commit)
+.test_token
+.laravel_snapshot_before.sha256
+.laravel_snapshot_before_files.txt

@@ -1,6 +1,7 @@
 class PostItem {
   const PostItem({
     required this.id,
+    required this.userId,
     required this.content,
     required this.authorName,
     required this.username,
@@ -11,9 +12,14 @@ class PostItem {
     required this.likesCount,
     required this.commentsCount,
     required this.createdAt,
+    this.authorPicture,
   });
 
   final int id;
+
+  /// Author account id as returned by the API. Used to show edit and delete
+  /// only to the author; the server still decides what is allowed.
+  final int? userId;
   final String content;
   final String authorName;
   final String username;
@@ -25,6 +31,9 @@ class PostItem {
   final int commentsCount;
   final String? createdAt;
 
+  /// `user.profile_pic` dari relasi `user` yang di-eager-load Laravel.
+  final String? authorPicture;
+
   factory PostItem.fromJson(Map<String, dynamic> json) {
     final user = _asMap(json['user']);
     final category = _asMap(json['category']);
@@ -33,6 +42,7 @@ class PostItem {
 
     return PostItem(
       id: _asInt(json['id']),
+      userId: json['user_id'] == null ? null : _asInt(json['user_id']),
       content: json['content']?.toString() ?? '',
       authorName: anonymous
           ? 'Anonim'
@@ -47,6 +57,7 @@ class PostItem {
       likesCount: _asInt(json['likes_count']),
       commentsCount: _asInt(json['comments_count']),
       createdAt: json['created_at']?.toString(),
+      authorPicture: anonymous ? null : user?['profile_pic']?.toString(),
     );
   }
 }

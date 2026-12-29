@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
+import 'booking_screen.dart';
+import 'schedule_screen.dart';
 import '../models/message.dart';
 import '../services/api_client.dart';
 import '../services/glowin_api.dart';
+import '../theme/glow_theme.dart';
+import '../widgets/app_session.dart';
+import '../widgets/glow_ui.dart';
 
 class ManagementScreen extends StatelessWidget {
   const ManagementScreen({required this.api, super.key});
@@ -12,24 +17,36 @@ class ManagementScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Mirrors the role groups in Laravel's routes/api.php.
+    final access = RoleAccess(AppSession.of(context).user);
+    final tabs = <Tab>[];
+    final views = <Widget>[];
+    if (access.canManageCategories) {
+      tabs.add(const Tab(icon: Icon(Icons.category_outlined), text: 'Kategori'));
+      views.add(_CategoryManager(api: api));
+    }
+    if (access.canManageSchedules) {
+      tabs.add(const Tab(icon: Icon(Icons.schedule_outlined), text: 'Jadwal'));
+      views.add(ScheduleManager(api: api));
+    }
+    if (access.canCreateBooking || access.canManageBookings) {
+      tabs.add(const Tab(icon: Icon(Icons.event_available_outlined), text: 'Booking'));
+      views.add(
+        BookingManager(api: api, canCreate: access.canCreateBooking, canManage: access.canManageBookings),
+      );
+    }
+    tabs.add(const Tab(icon: Icon(Icons.chat_bubble_outline), text: 'Pesan'));
+    views.add(_MessageManager(api: api));
+
+    if (tabs.length == 1) {
+      return views.first;
+    }
     return DefaultTabController(
-      length: 2,
+      length: tabs.length,
       child: Column(
         children: [
-          const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.category_outlined), text: 'Kategori'),
-              Tab(icon: Icon(Icons.chat_bubble_outline), text: 'Pesan'),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _CategoryManager(api: api),
-                _MessageManager(api: api),
-              ],
-            ),
-          ),
+          TabBar(tabs: tabs),
+          Expanded(child: TabBarView(children: views)),
         ],
       ),
     );
@@ -171,7 +188,7 @@ class _CategoryManagerState extends State<_CategoryManager> {
           child: Row(
             children: [
               const Expanded(
-                child: Text('Kategori hanya dapat dikelola oleh akun admin.', style: TextStyle(color: Color(0xFF766E68), fontSize: 12)),
+                child: Text('Kategori hanya dapat dikelola oleh akun admin.', style: TextStyle(color: GlowColors.textSecondary, fontSize: 12)),
               ),
               IconButton(onPressed: _load, tooltip: 'Muat ulang', icon: const Icon(Icons.refresh)),
               IconButton.filledTonal(onPressed: () => _editCategory(), tooltip: 'Tambah kategori', icon: const Icon(Icons.add)),
@@ -182,33 +199,47 @@ class _CategoryManagerState extends State<_CategoryManager> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-                  ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
+                  ? GlowError(message: _error!, onRetry: _load)
                   : _categories.isEmpty
-                      ? const Center(child: Text('Belum ada kategori.'))
+                      ? const GlowEmpty(message: 'Belum ada kategori.', icon: Icons.tag)
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                           itemCount: _categories.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, index) {
                             final category = _categories[index];
-                            return Card(
-                              color: Colors.white,
-                              elevation: 0,
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                  backgroundColor: Color(0xFFFFEFE3),
-                                  child: Icon(Icons.tag, color: Color(0xFFFF6B00)),
-                                ),
-                                title: Text(category.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                subtitle: category.description == null || category.description!.isEmpty
-                                    ? null
-                                    : Text(category.description!),
-                                trailing: Wrap(
-                                  children: [
-                                    IconButton(onPressed: () => _editCategory(category), icon: const Icon(Icons.edit_outlined)),
-                                    IconButton(onPressed: () => _deleteCategory(category), icon: const Icon(Icons.delete_outline, color: Colors.red)),
-                                  ],
-                                ),
+                            return GlowCard(
+                              margin: EdgeInsets.zero,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                              radius: 16,
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.tag, color: GlowColors.accent, size: 20),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(category.name, style: GlowText.authorName),
+                                        if (category.description != null && category.description!.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 2),
+                                            child: Text(category.description!, style: GlowText.muted.copyWith(fontSize: 13)),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Edit kategori',
+                                    onPressed: () => _editCategory(category),
+                                    icon: const Icon(Icons.edit_outlined, size: 20),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Hapus kategori',
+                                    onPressed: () => _deleteCategory(category),
+                                    icon: const Icon(Icons.delete_outline, size: 20, color: GlowColors.danger),
+                                  ),
+                                ],
                               ),
                             );
                           },
@@ -248,7 +279,7 @@ class _MessageManagerState extends State<_MessageManager> {
   Future<void> _loadMessages() async {
     final userId = _userId;
     if (userId == null || userId < 1) {
-      setState(() => _error = 'Masukkan ID pengguna untuk membuka percakapan.');
+      _showMessage('Masukkan ID pengguna untuk membuka percakapan.');
       return;
     }
     setState(() {
@@ -277,7 +308,7 @@ class _MessageManagerState extends State<_MessageManager> {
     final receiverId = _userId;
     final message = _messageController.text.trim();
     if (receiverId == null || receiverId < 1 || message.isEmpty) {
-      setState(() => _error = 'Isi ID penerima dan pesan terlebih dahulu.');
+      _showMessage('Isi ID penerima dan pesan terlebih dahulu.');
       return;
     }
     setState(() {
@@ -296,30 +327,36 @@ class _MessageManagerState extends State<_MessageManager> {
   }
 
   Future<void> _editMessage(GlowinMessage message) async {
-    final controller = TextEditingController(text: message.message);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => _MessageEditDialog(initial: message.message),
+    );
+    if (text == null) return;
     try {
-      final save = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Edit pesan'),
-          content: TextField(controller: controller, maxLines: 4, maxLength: 1000),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Simpan')),
-          ],
-        ),
-      );
-      if (save != true || controller.text.trim().isEmpty) return;
-      await widget.api.updateMessage(id: message.id, message: controller.text.trim());
+      await widget.api.updateMessage(id: message.id, message: text);
       await _loadMessages();
     } on ApiException catch (error) {
       _showMessage(error.message);
-    } finally {
-      controller.dispose();
     }
   }
 
   Future<void> _deleteMessage(GlowinMessage message) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus pesan?'),
+        content: Text('Pesan "${message.message}" akan dihapus.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
     try {
       await widget.api.deleteMessage(message.id);
       await _loadMessages();
@@ -404,6 +441,54 @@ class _MessageManagerState extends State<_MessageManager> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Dialog edit pesan. Controller dimiliki State agar baru dibuang setelah
+/// animasi dialog selesai.
+class _MessageEditDialog extends StatefulWidget {
+  const _MessageEditDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_MessageEditDialog> createState() => _MessageEditDialogState();
+}
+
+class _MessageEditDialogState extends State<_MessageEditDialog> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initial);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = 'Pesan wajib diisi.');
+      return;
+    }
+    Navigator.pop(context, text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit pesan'),
+      content: TextField(
+        controller: _controller,
+        maxLines: 4,
+        maxLength: 1000,
+        decoration: InputDecoration(errorText: _error),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        FilledButton(onPressed: _submit, child: const Text('Simpan')),
       ],
     );
   }

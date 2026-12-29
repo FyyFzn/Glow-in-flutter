@@ -35,6 +35,9 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.3.2
   flutter_dotenv: ^6.0.2
+  image_picker: ^1.1.2
+  # Menyimpan token Sanctum terenkripsi (Android Keystore / iOS Keychain).
+  flutter_secure_storage: ^9.2.2
 
 dev_dependencies:
   flutter_test:
@@ -58,7 +61,26 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - .env
+    # Committed default configuration. To use a local `.env` instead, copy
+    # `.env.example` to `.env` and add `- .env` here as well; a `.env` listed
+    # here but missing from disk breaks the build.
+    - .env.example
+
+  # Font Inter (sama dengan yang dipakai Laravel lewat Google Fonts), dibundel
+  # agar tampilan identik tanpa perlu koneksi internet.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:
